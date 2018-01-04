@@ -73,7 +73,7 @@ void AddDot( int k, double *x, int incx,  double *y, double *gamma )
 ![MMult1](https://github.com/MlWoo/how-to-optimize-gemm/blob/master/figures/compare_MMult0_MMult1.png)  
 很显然，step1只是分离了矩阵计算的规则以及实际产生乘加运算的实际计算。该过程并未产生优化，只是为了后期使用优化技术而特意模块化，从函数调用上的开销来讲，这一步会带来轻微的性能损失，这在size比较小时能够看到。注意调换了内外两层循环位置。  
 
-# step2.构造可以使用simd的格式
+# step2.构造可以使用合并的格式
 ```c
 void AddDot1x4( int, double *, int, double *, int, double *, int )
 
@@ -124,7 +124,7 @@ void AddDot1X4( int k, double *x, int incx,  double *y, double *gamma )
 ```
 性能图
 ![MMult2](https://github.com/MlWoo/how-to-optimize-gemm/blob/master/figures/compare_MMult0_MMult2.png)  
-这个形式与simd格式十分接近，比如C(0,0),C(0,1),C(0,2),C(0,3)可以pack成一个4x64=256位的计算。但是该过程本质上仍是在构造，循环次数并未减少，性能上不会提升。
+这个形式与simd格式十分接近，比如C(0,0),C(0,1),C(0,2),C(0,3)可以pack成一个4x64=256位的计算（实际上这里是列优先，不能这样合并）。但是该过程本质上仍是在构造，循环次数并未减少，性能上不会提升。
 
 # step3.合并AddDot1x4的内部循环。
 ```c
@@ -810,7 +810,7 @@ void AddDot4x4( int k, double *a, int lda,  double *b, int ldb, double *c, int l
 注意这个地方相对于1X4合并近乎是2倍的提升，而不是4X4的2倍的提升，因为4x4的合并中的优势一部分被simd使用了。而且该方法在大size下也会带来效率退化。现在这种退化问题主要是L2cache不足带来的。因此在矩阵划分计算上需要在往上设计。 
 
 # step6. 矩阵分块
-In this optimization, we create an extra level of blocking to overcome this. We now have a main routine that calls what is the inner kernel used by the GotoBLAS and BLIS, and then the AddDot4x4 routine is the micro-kernel used by BLIS.
+矩阵划块可以解决上述问题，其原理就是在每一次实际计算时，只对一小块矩阵进行计算，需要重复使用的数据在cache中不清出去的情形下就可以完成所有涉及到的计算。这种方法叫做inner kernel，广泛应用于GotoBLAS和BLIS, 而且AddDot4x4 routine是BLIS常用的微核。
 ```c
 /* Create macros so that the matrices are stored in column-major order */
 
@@ -995,7 +995,7 @@ void PackMatrixA( int k, double *a, int lda, double *a_to )
 很显然在每次实际计算前都进行内存的拷贝进行pack，将会带来额外的内存拷贝，将会带来性能上的下降。  
 与上一步相比的性能图 
 ![MMult-4x4-12-4X4-11](https://github.com/MlWoo/how-to-optimize-gemm/blob/master/figures/compare_MMult-4x4-11_MMult-4x4-12.png) 
-但是这个pack与循环j的变化无关，意味着，并不是每一个实际计算前都需要拷贝，而是只需一次拷贝。
+但是这个pack与外层循环j的变化无关，意味着，并不是每一个实际计算前都需要拷贝，而是只需一次拷贝。
 ```c
 void InnerKernel( int m, int n, int k, double *a, int lda, 
                                        double *b, int ldb,
