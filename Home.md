@@ -24,7 +24,7 @@ void MY_MMult( int m, int n, int k, double *a, int lda, double *b, int ldb, doub
 }
 ```
 性能图
-![MMult0](https://github.com/MlWoo/how-to-optimize-gemm/blob/master/figures/compare_MMult0_MMult0.png)
+![MMult0](https://github.com/MlWoo/how-to-optimize-gemm/blob/master/figures/compare_MMult0_MMult0.png)  
 对于行优先的矩阵运算库来说，比如numpy，使用上述的写法效率会下降。这是因为在最内层循环中， B(p, j)的访问是列方向的，而在行优先的矩阵中，这个内存访问是跳跃的，因此需要改成：
 ```c
 void MY_MMult( int m, int n, int k, double *a, int lda, double *b, int ldb, double *c, int ldc )
@@ -71,7 +71,7 @@ void AddDot( int k, double *x, int incx,  double *y, double *gamma )
 }
 ```
 性能图
-![MMult1](https://github.com/MlWoo/how-to-optimize-gemm/blob/master/figures/compare_MMult0_MMult1.png)
+![MMult1](https://github.com/MlWoo/how-to-optimize-gemm/blob/master/figures/compare_MMult0_MMult1.png)  
 很显然，step1只是分离了矩阵计算的规则以及实际产生乘加运算的实际计算。该过程并未产生优化，只是为了后期使用优化技术而特意模块化，从函数调用上的开销来讲，这一步会带来轻微的性能损失，这在size比较小时能够看到。注意调换了内外两层循环位置。  
 
 # step2.构造可以使用simd的格式
@@ -124,7 +124,7 @@ void AddDot1X4( int k, double *x, int incx,  double *y, double *gamma )
 }
 ```
 性能图
-![MMult2](https://github.com/MlWoo/how-to-optimize-gemm/blob/master/figures/compare_MMult0_MMult2.png)
+![MMult2](https://github.com/MlWoo/how-to-optimize-gemm/blob/master/figures/compare_MMult0_MMult2.png)  
 这个形式与simd格式十分接近，比如C(0,0),C(0,1),C(0,2),C(0,3)可以pack成一个4x64=256位的计算。但是该过程本质上仍是在构造，循环次数并未减少，性能上不会提升。
 
 # step3.合并AddDot1x4的内部循环。
@@ -151,7 +151,7 @@ void AddDot1X4( int k, double *x, int incx,  double *y, double *gamma )
 }
 ```
 性能图
-![MMult-1x4-5](https://github.com/MlWoo/how-to-optimize-gemm/blob/master/figures/compare_MMult-1x4-4_MMult-1x4-5.png)
+![MMult-1x4-5](https://github.com/MlWoo/how-to-optimize-gemm/blob/master/figures/compare_MMult-1x4-4_MMult-1x4-5.png)  
 这一步将带来性能不错的提升，原因包括三个方面：（1），循环指令减少；（2）循环次数的减少带来的下标位置的计算量；（3）对A（0，p）的重复利用，原先需要四次从内存中读上来，现在只需一次(This only becomes a benefit when the matrices no longer fit in the L2 cache.)
 
 ## step3-1.使用寄存器的优化
