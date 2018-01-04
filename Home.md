@@ -49,7 +49,7 @@ void MY_MMult( int m, int n, int k, double *a, int lda, double *b, int ldb, doub
 {
   int i, j, p;
   for ( j=0; j<n; j++ ){    /* Loop over the columns of C */
-    for ( i=0; i<m; i++ ){      /* Loop over the rows of C */    
+    for ( i=0; i<m; i++ ){  /* Loop over the rows of C */    
       AddDot( k, &A(i, 0), lda, &B(0, j), &C(i, j) );
     }
   }
@@ -72,7 +72,7 @@ void AddDot( int k, double *x, int incx,  double *y, double *gamma )
 ```
 性能图
 ![MMult1](https://github.com/MlWoo/how-to-optimize-gemm/blob/master/figures/compare_MMult0_MMult1.png)
-很显然，step1只是分离了矩阵计算的规则以及实际产生乘加运算的实际计算。该过程并未产生优化，只是为了后期使用优化技术而特意模块化，从函数调用上的开销来讲，这一步会带来轻微的性能损失，这在size比较小时能够看到。 同时为了一些缓存的问题，这里特意调换了内外两层循环位置。  
+很显然，step1只是分离了矩阵计算的规则以及实际产生乘加运算的实际计算。该过程并未产生优化，只是为了后期使用优化技术而特意模块化，从函数调用上的开销来讲，这一步会带来轻微的性能损失，这在size比较小时能够看到。注意调换了内外两层循环位置。  
 
 # step2.构造可以使用simd的格式
 ```c
@@ -201,10 +201,10 @@ void AddDot1x4( int k, double *a, int lda,  double *b, int ldb, double *c, int l
 ```
 性能图
 ![MMult-1x4-6](https://github.com/MlWoo/how-to-optimize-gemm/blob/master/figures/compare_MMult-1x4-5_MMult-1x4-6.png)
-step3中的C(0,0),C(0,1),C(0,2),C(0,3)重复使用k次，在一次循环中A（0，p）重复4次，改用寄存器会减少缓存和寄存器之间的数据交换。但是一旦矩阵的size比较大时，主要瓶颈发生在memory到cache中数据交换。所以当随着size的增大，这部分提升并不明显。
+step3中的C(0,0),C(0,1),C(0,2),C(0,3)重复使用k次，在一次循环中A（0，p）重复4次，改用寄存器会减少缓存和寄存器之间的数据交换。但是一旦矩阵的size比较大时，这部分提升并不明显。
 
 ## step3-2.矩阵B的访存优化
-显然step3-1中对C和A的数据访存问题做的比较好，但是对B做的并不好，问题有，由于是列优化，B( p, 0 )到B( p, 3 )之间每一个都需要重新计算下标。此外由于循环坐标选取关系，B( p, 0 )到B( p+1, 0 )本质是连续取的，这里仍需要计算下标。以空间换时间，修改代码：
+显然step3-1中对C和A的数据访存问题做的比较好，但是对B做的并不好，问题有，由于是列优先，B( p, 0 )到B( p, 3 )之间每一个都需要重新计算下标。此外由于循环坐标选取关系，B( p, 0 )到B( p+1, 0 )本质是连续取的，这里仍需要计算下标。以空间换时间，修改代码：
 ```c
 void AddDot1x4( int k, double *a, int lda,  double *b, int ldb, double *c, int ldc )
 {
@@ -246,7 +246,7 @@ void AddDot1x4( int k, double *a, int lda,  double *b, int ldb, double *c, int l
 ```
 性能图
 ![MMult-1x4-7](https://github.com/MlWoo/how-to-optimize-gemm/blob/master/figures/compare_MMult-1x4-6_MMult-1x4-7.png)
-尽管当矩阵size比较大时，step3-2依然受限于memeory与cache的瓶颈。step3-2减少了计算量，在大size的情形下，依旧略微好于step3-1.
+尽管当矩阵size比较大时，step3-2性能仍退化。step3-2减少了计算量，在大size的情形下，依旧略微好于step3-1.
 
 ## step3-3. unroll循环
 ```c
@@ -347,7 +347,7 @@ void MY_MMult( int m, int n, int k, double *a, int lda,
   int i, j;
 
   for ( j=0; j<n; j+=4 ){        /* Loop over the columns of C, unrolled by 4 */
-    for ( i=0; i<m; i+=4 ){        /* Loop over the rows of C */
+    for ( i=0; i<m; i+=4 ){      /* Loop over the rows of C */
       /* Update C( i,j ), C( i,j+1 ), C( i,j+2 ), and C( i,j+3 ) in
 	 one routine (four inner products) */
 
