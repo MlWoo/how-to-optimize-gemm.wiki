@@ -803,11 +803,11 @@ void AddDot4x4( int k, double *a, int lda,  double *b, int ldb, double *c, int l
   C( 3, 2 ) += c_22_c_32_vreg.d[1];  C( 3, 3 ) += c_23_c_33_vreg.d[1]; 
 }
 ```
-注意这个地方相对于1X4合并近乎是2倍的提升，而不是4X4的2倍的提升，因为4x4的合并中的优势一部分被simd使用了。而且该方法在大size下也会带来效率退化。现在这种退化问题主要是L2cache不足带来的。因此在矩阵划分计算上需要在往上设计。 
 与1X4合并相比的性能图  
 ![MMult-4x4-10-1X4-9](https://github.com/MlWoo/how-to-optimize-gemm/blob/master/figures/compare_MMult-1x4-9_MMult-4x4-10.png) 
 与原始方法相比的性能图
-![MMult-4x4-10-0](https://github.com/MlWoo/how-to-optimize-gemm/blob/master/figures/compare_MMult0_MMult-4x4-10.png)
+![MMult-4x4-10-0](https://github.com/MlWoo/how-to-optimize-gemm/blob/master/figures/compare_MMult0_MMult-4x4-10.png)  
+注意这个地方相对于1X4合并近乎是2倍的提升，而不是4X4的2倍的提升，因为4x4的合并中的优势一部分被simd使用了。而且该方法在大size下也会带来效率退化。现在这种退化问题主要是L2cache不足带来的。因此在矩阵划分计算上需要在往上设计。 
 
 # step6. 矩阵分块
 In this optimization, we create an extra level of blocking to overcome this. We now have a main routine that calls what is the inner kernel used by the GotoBLAS and BLIS, and then the AddDot4x4 routine is the micro-kernel used by BLIS.
