@@ -1,4 +1,3 @@
-Welcome to the how-to-optimize-gemm wiki!
 Translated from [source](https://github.com/flame/how-to-optimize-gemm) in order to understand and memorize the knowledge for convenience.  
 # 问题
 原文中调用这段代码的是Matlab开源版的Octave的脚本语言，Matlab中的矩阵存储是列优先的，即列方向上是连续的，行方向是跳跃的。最朴素的写法是下面的写法，即按照gemm的定义进行计算的。
