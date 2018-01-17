@@ -9,7 +9,9 @@ Translated from [source](https://github.com/flame/how-to-optimize-gemm) in order
 #define C(i,j) c[ (j)*ldc + (i) ]
 
 /* Routine for computing C = A * B + C */
-void MY_MMult( int m, int n, int k, double *a, int lda, double *b, int ldb, double *c, int ldc )
+void MY_MMult( int m, int n, int k, double *a, int lda, 
+                                    double *b, int ldb, 
+                                    double *c, int ldc )
 {
   int i, j, p;
 
